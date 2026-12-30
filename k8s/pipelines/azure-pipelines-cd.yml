@@ -1,0 +1,25 @@
+trigger: 
+- main
+
+
+pool:
+  vmImage: ubuntu-latest
+
+# Consume the successful CI pipeline runs
+resources:
+  pipelines:
+    - pipeline: backendCI
+      source: backend-ci
+      trigger: none
+
+    - pipeline: frontendCI
+      source: frontend-ci
+      trigger: none
+
+variables:
+  azureServiceConnection: 'sc-employee-devsecops-new'
+  resourceGroup: 'rg-employee-devsecops'
+  aksCluster: 'aks-employee-devsecops'
+  keyVaultName: 'kv-emp-devsecops-9182'
+  acrLoginServer: 'empdevsecops9182.azurecr.io'
+  namespace: 'employee-dev'
