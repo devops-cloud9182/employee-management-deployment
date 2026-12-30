@@ -23,3 +23,86 @@ variables:
   keyVaultName: 'kv-emp-devsecops-9182'
   acrLoginServer: 'empdevsecops9182.azurecr.io'
   namespace: 'employee-dev'
+
+steps:
+- checkout: self
+
+- task: AzureKeyVault@2
+  inputs:
+    azureSubscription: 'sc-employee-devsecops-new'
+    KeyVaultName: 'kv-emp-devsecops-9182'
+    SecretsFilter: 'database-url,postgres-password'
+    RunAsPreJob: false
+
+- task: KubernetesManifest@1
+  inputs:
+    action: 'deploy'
+    connectionType: 'azureResourceManager'
+    azureSubscriptionConnection: 'sc-employee-devsecops-new'
+    azureResourceGroup: 'rg-employee-devsecops'
+    kubernetesCluster: 'aks-employee-devsecops'
+    useClusterAdmin: true
+    namespace: 'default'
+    manifests: '''$(Build.SourcesDirectory)/k8s/namespace-dev.yaml'''
+
+- task: KubernetesManifest@1
+  inputs:
+    action: 'createSecret'
+    connectionType: 'azureResourceManager'
+    azureSubscriptionConnection: 'sc-employee-devsecops-new'
+    azureResourceGroup: 'rg-employee-devsecops'
+    kubernetesCluster: 'aks-employee-devsecops'
+    useClusterAdmin: true
+    namespace: '$(namespace)'
+    secretType: 'generic'
+    secretName: 'employee-db-secret'
+    secretArguments: >-
+      --from-literal=DATABASE_URL=$(database-url)
+      --from-literal=POSTGRES_PASSWORD=$(postgres-password)
+
+- task: KubernetesManifest@1
+  inputs:
+    action: 'deploy'
+    connectionType: 'azureResourceManager'
+    azureSubscriptionConnection: 'sc-employee-devsecops-new'
+    azureResourceGroup: 'rg-employee-devsecops'
+    kubernetesCluster: 'aks-employee-devsecops'
+    namespace: '$(namespace)'
+    manifests: |
+      $(Build.SourcesDirectory)/k8s/postgres/postgres-pvc.yaml   
+      $(Build.SourcesDirectory)/k8s/postgres/postgres-deployment.yaml
+      $(Build.SourcesDirectory)/k8s/postgres/postgres-service.yaml
+# Deploy Backend
+- task: KubernetesManifest@1
+  displayName: 'Deploy Backend'
+  inputs:
+    action: deploy
+    connectionType: azureResourceManager
+    azureSubscriptionConnection: '$(azureServiceConnection)'
+    azureResourceGroup: '$(resourceGroup)'
+    kubernetesCluster: '$(aksCluster)'
+    useClusterAdmin: true
+    namespace: '$(namespace)'
+    manifests: |
+      $(Build.SourcesDirectory)/k8s/backend/backend-deployment.yaml
+      $(Build.SourcesDirectory)/k8s/backend/backend-service.yaml
+    containers: |
+      $(acrLoginServer)/employee-backend:$(resources.pipeline.backendCI.sourceCommit)
+
+# Deploy Frontend
+- task: KubernetesManifest@1
+  displayName: 'Deploy Frontend'
+  inputs:
+    action: deploy
+    connectionType: azureResourceManager
+    azureSubscriptionConnection: '$(azureServiceConnection)'
+    azureResourceGroup: '$(resourceGroup)'
+    kubernetesCluster: '$(aksCluster)'
+    useClusterAdmin: true
+    namespace: '$(namespace)'
+    manifests: |
+      $(Build.SourcesDirectory)/k8s/frontend/frontend-deployment.yaml
+      $(Build.SourcesDirectory)/k8s/frontend/frontend-service.yaml
+    containers: |
+      $(acrLoginServer)/employee-frontend:$(resources.pipeline.frontendCI.sourceCommit)
+
