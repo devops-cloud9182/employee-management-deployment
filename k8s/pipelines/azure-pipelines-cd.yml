@@ -43,7 +43,7 @@ steps:
     kubernetesCluster: 'aks-employee-devsecops'
     useClusterAdmin: true
     namespace: 'default'
-    manifests: '''$(Build.SourcesDirectory)/k8s/namespace-dev.yaml'''
+    manifests: '$(Build.SourcesDirectory)/k8s/namespace-dev.yaml'
 
 - task: KubernetesManifest@1
   inputs:
